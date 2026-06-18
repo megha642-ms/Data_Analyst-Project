@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Sales Intelligence Dashboard · 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #181c27;
+    --surface2: #1e2333;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #f0f2f8;
+    --muted: #8b92a8;
+    --accent: #6c63ff;
+    --accent2: #00d4aa;
+    --accent3: #ff6b6b;
+    --accent4: #ffbe3d;
+    --blue: #4f8ef7;
+    --green: #34d399;
+    --pink: #f472b6;
+    --orange: #fb923c;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  header { display: flex; align-items: center; justify-content: space-between; padding: 18px 32px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .logo { font-size: 15px; font-weight: 700; letter-spacing: -.3px; display: flex; align-items: center; gap: 10px; }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .header-meta { font-size: 12px; color: var(--muted); }
+  .header-badge { background: rgba(108,99,255,.18); color: var(--accent); font-size: 11px; padding: 3px 10px; border-radius: 20px; border: 1px solid rgba(108,99,255,.3); }
+
+  /* FILTERS BAR */
+  .filters-bar { display: flex; align-items: center; gap: 12px; padding: 14px 32px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+  .filter-group { display: flex; align-items: center; gap: 8px; }
+  .filter-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+  .filter-group select { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 6px 12px; font-size: 13px; cursor: pointer; outline: none; }
+  .filter-group select:focus { border-color: var(--accent); }
+  .filter-sep { width: 1px; height: 24px; background: var(--border2); margin: 0 4px; }
+  .btn-reset { background: rgba(255,255,255,.06); color: var(--muted); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 6px 14px; font-size: 12px; cursor: pointer; transition: all .2s; }
+  .btn-reset:hover { background: rgba(255,255,255,.1); color: var(--text); }
+  .filter-count { margin-left: auto; font-size: 12px; color: var(--muted); }
+  #recordCount { color: var(--accent2); font-weight: 600; }
+
+  /* MAIN LAYOUT */
+  main { padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
+
+  /* KPI CARDS */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; position: relative; overflow: hidden; transition: border-color .2s; }
+  .kpi-card:hover { border-color: var(--border2); }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; border-radius: var(--radius) var(--radius) 0 0; }
+  .kpi-card.c1::before { background: linear-gradient(90deg, var(--accent), var(--blue)); }
+  .kpi-card.c2::before { background: linear-gradient(90deg, var(--accent2), var(--green)); }
+  .kpi-card.c3::before { background: linear-gradient(90deg, var(--accent4), var(--orange)); }
+  .kpi-card.c4::before { background: linear-gradient(90deg, var(--pink), var(--accent3)); }
+  .kpi-eyebrow { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
+  .kpi-value { font-size: 28px; font-weight: 700; letter-spacing: -1px; line-height: 1; margin-bottom: 6px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); }
+  .kpi-sub span { color: var(--accent2); font-weight: 600; }
+  .kpi-icon { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 32px; opacity: .06; }
+
+  /* CHARTS GRID */
+  .charts-row { display: grid; gap: 16px; margin-bottom: 16px; }
+  .charts-row.col2 { grid-template-columns: 1fr 1fr; }
+  .charts-row.col3 { grid-template-columns: 1fr 1fr 1fr; }
+  .charts-row.col-wide { grid-template-columns: 2fr 1fr; }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .chart-sub { font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+  .chart-wrap { position: relative; }
+
+  /* LEGEND */
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .leg-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead tr { border-bottom: 1px solid var(--border2); }
+  th { text-align: left; padding: 8px 12px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; white-space: nowrap; cursor: pointer; user-select: none; }
+  th:hover { color: var(--text); }
+  th.sorted { color: var(--accent); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
+  tbody tr:hover { background: rgba(255,255,255,.025); }
+  td { padding: 9px 12px; color: var(--text); white-space: nowrap; }
+  td.profit { color: var(--accent2); }
+  td.region { color: var(--muted); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+  .badge-elec { background: rgba(79,142,247,.15); color: #4f8ef7; }
+  .badge-furn { background: rgba(251,146,60,.15); color: #fb923c; }
+  .badge-stat { background: rgba(52,211,153,.15); color: #34d399; }
+
+  /* PAGINATION */
+  .pagination { display: flex; align-items: center; gap: 8px; padding-top: 14px; justify-content: flex-end; }
+  .pagination button { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); padding: 5px 12px; border-radius: var(--radius-sm); font-size: 12px; cursor: pointer; }
+  .pagination button:hover { border-color: var(--accent); color: var(--text); }
+  .pagination button.active { background: rgba(108,99,255,.2); border-color: var(--accent); color: var(--accent); }
+  .pagination span { font-size: 12px; color: var(--muted); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; background: var(--surface2); border-radius: var(--radius-sm); padding: 4px; width: fit-content; }
+  .tab { padding: 6px 16px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--muted); transition: all .2s; border: none; background: none; }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+
+  /* PROGRESS BARS */
+  .progress-list { display: flex; flex-direction: column; gap: 12px; }
+  .prog-row { display: flex; flex-direction: column; gap: 5px; }
+  .prog-meta { display: flex; justify-content: space-between; font-size: 12px; }
+  .prog-name { color: var(--text); font-weight: 500; }
+  .prog-val { color: var(--muted); }
+  .prog-bar-bg { background: var(--surface2); border-radius: 4px; height: 6px; }
+  .prog-bar { height: 6px; border-radius: 4px; transition: width .6s cubic-bezier(.4,0,.2,1); }
+
+  /* SCORECARDS */
+  .scorecard-list { display: flex; flex-direction: column; gap: 10px; }
+  .scorecard-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--surface2); border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .scorecard-avatar { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .scorecard-name { font-size: 13px; font-weight: 600; }
+  .scorecard-sub { font-size: 11px; color: var(--muted); }
+  .scorecard-sales { margin-left: auto; text-align: right; }
+  .scorecard-sales-val { font-size: 13px; font-weight: 700; }
+  .scorecard-sales-orders { font-size: 11px; color: var(--muted); }
+  .rank-badge { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; }
+
+  /* TOOLTIPS via title attr */
+  [title] { cursor: help; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* SECTION TITLE */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-title { font-size: 15px; font-weight: 700; }
+  .section-sub { font-size: 12px; color: var(--muted); }
+
+  /* RESPONSIVE */
+  @media (max-width: 1100px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .charts-row.col3 { grid-template-columns: 1fr 1fr; }
+    .charts-row.col-wide { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    main, .filters-bar, header { padding-left: 16px; padding-right: 16px; }
+    .kpis { grid-template-columns: 1fr 1fr; }
+    .charts-row.col2, .charts-row.col3, .charts-row.col-wide { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Sales Intelligence Dashboard
+  </div>
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="header-meta">Jan – Jun 2026 &nbsp;·&nbsp; 200 orders</div>
+    <div class="header-badge">Live Filters</div>
+  </div>
+</header>
+
+<div class="filters-bar">
+  <div class="filter-group">
+    <span class="filter-label">Region</span>
+    <select id="fRegion">
+      <option value="">All regions</option>
+      <option>East</option><option>North</option><option>South</option><option>West</option>
+    </select>
+  </div>
+  <div class="filter-sep"></div>
+  <div class="filter-group">
+    <span class="filter-label">Category</span>
+    <select id="fCat">
+      <option value="">All categories</option>
+      <option>Electronics</option><option>Furniture</option><option>Stationery</option>
+    </select>
+  </div>
+  <div class="filter-sep"></div>
+  <div class="filter-group">
+    <span class="filter-label">Salesperson</span>
+    <select id="fPerson">
+      <option value="">All people</option>
+      <option>Arjun</option><option>Kiran</option><option>Meera</option><option>Priya</option><option>Rahul</option><option>Sneha</option>
+    </select>
+  </div>
+  <div class="filter-sep"></div>
+  <div class="filter-group">
+    <span class="filter-label">Month</span>
+    <select id="fMonth">
+      <option value="">All months</option>
+      <option value="2026-01">Jan 2026</option>
+      <option value="2026-02">Feb 2026</option>
+      <option value="2026-03">Mar 2026</option>
+      <option value="2026-04">Apr 2026</option>
+      <option value="2026-05">May 2026</option>
+      <option value="2026-06">Jun 2026</option>
+    </select>
+  </div>
+  <button class="btn-reset" onclick="resetFilters()">↺ Reset</button>
+  <div class="filter-count">Showing <span id="recordCount">200</span> of 200 orders</div>
+</div>
+
+<main>
+  <!-- KPIs -->
+  <div class="kpis">
+    <div class="kpi-card c1">
+      <div class="kpi-eyebrow">Total Sales</div>
+      <div class="kpi-value" id="kSales">—</div>
+      <div class="kpi-sub"><span id="kOrders">—</span> orders · avg <span id="kAvg">—</span></div>
+      <div class="kpi-icon">₹</div>
+    </div>
+    <div class="kpi-card c2">
+      <div class="kpi-eyebrow">Net Profit</div>
+      <div class="kpi-value" id="kProfit">—</div>
+      <div class="kpi-sub">Margin <span id="kMargin">—</span></div>
+      <div class="kpi-icon">%</div>
+    </div>
+    <div class="kpi-card c3">
+      <div class="kpi-eyebrow">Top Category</div>
+      <div class="kpi-value" id="kTopCat" style="font-size:18px;margin-top:4px">—</div>
+      <div class="kpi-sub">Share <span id="kCatShare">—</span></div>
+      <div class="kpi-icon">★</div>
+    </div>
+    <div class="kpi-card c4">
+      <div class="kpi-eyebrow">Top Salesperson</div>
+      <div class="kpi-value" id="kTopPerson" style="font-size:18px;margin-top:4px">—</div>
+      <div class="kpi-sub">Sales <span id="kPersonSales">—</span></div>
+      <div class="kpi-icon">👤</div>
+    </div>
+  </div>
+
+  <!-- Row 1: Monthly trend + Region bars -->
+  <div class="charts-row col-wide">
+    <div class="chart-card">
+      <div class="chart-title">Monthly Revenue Trend</div>
+      <div class="chart-sub">Sales vs Profit · Jan–Jun 2026</div>
+      <div class="legend">
+        <div class="leg-item"><div class="leg-swatch" style="background:#6c63ff"></div>Sales</div>
+        <div class="leg-item"><div class="leg-swatch" style="background:#00d4aa"></div>Profit</div>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="cMonthly" role="img" aria-label="Monthly sales and profit bar chart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Region Breakdown</div>
+      <div class="chart-sub">Sales by territory</div>
+      <div class="chart-wrap" style="height:300px"><canvas id="cRegion" role="img" aria-label="Horizontal bar chart of sales by region"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 2: Category donut + Salesperson performance -->
+  <div class="charts-row col2">
+    <div class="chart-card">
+      <div class="chart-title">Category Distribution</div>
+      <div class="chart-sub">Share of total sales</div>
+      <div style="display:flex;gap:20px;align-items:center">
+        <div class="chart-wrap" style="height:200px;width:200px;flex-shrink:0"><canvas id="cCat" role="img" aria-label="Donut chart of sales by product category"></canvas></div>
+        <div class="progress-list" id="catProgress" style="flex:1"></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Salesperson Leaderboard</div>
+      <div class="chart-sub">Sales · Profit · Orders</div>
+      <div class="scorecard-list" id="personList"></div>
+    </div>
+  </div>
+
+  <!-- Row 3: Products + Profit margin by category -->
+  <div class="charts-row col2">
+    <div class="chart-card">
+      <div class="chart-title">Product Performance</div>
+      <div class="chart-sub">Top products by total revenue</div>
+      <div id="productTabsWrap">
+        <div class="tabs">
+          <button class="tab active" onclick="setProductView('sales',this)">By Sales</button>
+          <button class="tab" onclick="setProductView('profit',this)">By Profit</button>
+          <button class="tab" onclick="setProductView('qty',this)">By Qty</button>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:250px"><canvas id="cProducts" role="img" aria-label="Bar chart of top products"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Profit Margin by Region × Category</div>
+      <div class="chart-sub">% margin heatmap</div>
+      <div id="heatmapWrap" style="padding-top:8px"></div>
+    </div>
+  </div>
+
+  <!-- Data Table -->
+  <div class="chart-card" style="margin-bottom:0">
+    <div class="section-header">
+      <div>
+        <div class="chart-title">Order-Level Data</div>
+        <div class="chart-sub">Sortable · Paginated · Filter-aware</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortTable('id')">Order ID</th>
+            <th onclick="sortTable('date')">Date</th>
+            <th onclick="sortTable('region')">Region</th>
+            <th onclick="sortTable('cat')">Category</th>
+            <th onclick="sortTable('product')">Product</th>
+            <th onclick="sortTable('person')">Person</th>
+            <th onclick="sortTable('qty')">Qty</th>
+            <th onclick="sortTable('sales')">Sales (₹)</th>
+            <th onclick="sortTable('profit')">Profit (₹)</th>
+            <th onclick="sortTable('margin')">Margin</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</main>
+
+<script>
+const DATA = [{"id":1001,"date":"2026-01-01","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Electronics","product":"Printer","sales":55316.57,"qty":1,"profit":10973.18,"person":"Priya"},{"id":1002,"date":"2026-01-02","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Furniture","product":"Desk","sales":11308.58,"qty":10,"profit":2379.64,"person":"Kiran"},{"id":1003,"date":"2026-01-03","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Furniture","product":"Table","sales":17658.95,"qty":4,"profit":3732.49,"person":"Sneha"},{"id":1004,"date":"2026-01-04","month":"2026-01","monthLabel":"Jan 2026","region":"South","cat":"Stationery","product":"Pen Set","sales":47172.86,"qty":5,"profit":6996.62,"person":"Rahul"},{"id":1005,"date":"2026-01-05","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Electronics","product":"Mobile","sales":13420.07,"qty":2,"profit":1498.96,"person":"Arjun"},{"id":1006,"date":"2026-01-06","month":"2026-01","monthLabel":"Jan 2026","region":"South","cat":"Stationery","product":"Pen Set","sales":48493.3,"qty":6,"profit":11880.51,"person":"Meera"},{"id":1007,"date":"2026-01-07","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Electronics","product":"Smart Watch","sales":18927.01,"qty":5,"profit":4323.5,"person":"Meera"},{"id":1008,"date":"2026-01-08","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Stationery","product":"Pen Set","sales":30322.17,"qty":3,"profit":6824.03,"person":"Kiran"},{"id":1009,"date":"2026-01-09","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Electronics","product":"Smart Watch","sales":35741.68,"qty":8,"profit":4567.08,"person":"Arjun"},{"id":1010,"date":"2026-01-10","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Furniture","product":"Sofa","sales":26575.44,"qty":2,"profit":4615.3,"person":"Kiran"},{"id":1011,"date":"2026-01-11","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Furniture","product":"Table","sales":27476.75,"qty":1,"profit":5772.51,"person":"Arjun"},{"id":1012,"date":"2026-01-12","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Furniture","product":"Desk","sales":44498.59,"qty":10,"profit":9801.3,"person":"Priya"},{"id":1013,"date":"2026-01-13","month":"2026-01","monthLabel":"Jan 2026","region":"South","cat":"Furniture","product":"Sofa","sales":35220.41,"qty":4,"profit":5211.36,"person":"Priya"},{"id":1014,"date":"2026-01-14","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Electronics","product":"Tablet","sales":39330.23,"qty":1,"profit":8411.83,"person":"Priya"},{"id":1015,"date":"2026-01-15","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Furniture","product":"Table","sales":2568.34,"qty":10,"profit":291.24,"person":"Rahul"},{"id":1016,"date":"2026-01-16","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Stationery","product":"Diary","sales":40634.22,"qty":1,"profit":8102.4,"person":"Arjun"},{"id":1017,"date":"2026-01-17","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Stationery","product":"Markers","sales":28436.36,"qty":5,"profit":3372.92,"person":"Kiran"},{"id":1018,"date":"2026-01-18","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Stationery","product":"Markers","sales":8284.54,"qty":6,"profit":1077.5,"person":"Meera"},{"id":1019,"date":"2026-01-19","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Electronics","product":"Headphones","sales":4249.1,"qty":9,"profit":719.92,"person":"Rahul"},{"id":1020,"date":"2026-01-20","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Stationery","product":"Files","sales":6525.46,"qty":5,"profit":1092.93,"person":"Kiran"},{"id":1021,"date":"2026-01-21","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Electronics","product":"Headphones","sales":25605.94,"qty":8,"profit":4900.45,"person":"Kiran"},{"id":1022,"date":"2026-01-22","month":"2026-01","monthLabel":"Jan 2026","region":"South","cat":"Stationery","product":"Notebook","sales":31749.76,"qty":1,"profit":4204.67,"person":"Arjun"},{"id":1023,"date":"2026-01-23","month":"2026-01","monthLabel":"Jan 2026","region":"South","cat":"Electronics","product":"Smart Watch","sales":43111.32,"qty":6,"profit":5154.3,"person":"Priya"},{"id":1024,"date":"2026-01-24","month":"2026-01","monthLabel":"Jan 2026","region":"South","cat":"Electronics","product":"Headphones","sales":53646.17,"qty":8,"profit":11227.63,"person":"Kiran"},{"id":1025,"date":"2026-01-25","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Electronics","product":"Smart Watch","sales":9061.91,"qty":10,"profit":1449.08,"person":"Meera"},{"id":1026,"date":"2026-01-26","month":"2026-01","monthLabel":"Jan 2026","region":"South","cat":"Electronics","product":"Headphones","sales":5421.45,"qty":6,"profit":1255.14,"person":"Kiran"},{"id":1027,"date":"2026-01-27","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Electronics","product":"Headphones","sales":55874.81,"qty":3,"profit":9470.12,"person":"Meera"},{"id":1028,"date":"2026-01-28","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Furniture","product":"Table","sales":50754.29,"qty":5,"profit":7406.7,"person":"Rahul"},{"id":1029,"date":"2026-01-29","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Stationery","product":"Files","sales":32582.69,"qty":6,"profit":3603.09,"person":"Rahul"},{"id":1030,"date":"2026-01-30","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Stationery","product":"Markers","sales":56016.43,"qty":2,"profit":5447.93,"person":"Sneha"},{"id":1031,"date":"2026-01-31","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Furniture","product":"Cupboard","sales":39144.92,"qty":9,"profit":7265.19,"person":"Rahul"},{"id":1032,"date":"2026-02-01","month":"2026-02","monthLabel":"Feb 2026","region":"East","cat":"Electronics","product":"Headphones","sales":58118.31,"qty":8,"profit":5984.31,"person":"Arjun"},{"id":1033,"date":"2026-02-02","month":"2026-02","monthLabel":"Feb 2026","region":"East","cat":"Electronics","product":"Headphones","sales":40939.77,"qty":6,"profit":3905.32,"person":"Sneha"},{"id":1034,"date":"2026-02-03","month":"2026-02","monthLabel":"Feb 2026","region":"West","cat":"Stationery","product":"Markers","sales":50567.65,"qty":2,"profit":9451.31,"person":"Kiran"},{"id":1035,"date":"2026-02-04","month":"2026-02","monthLabel":"Feb 2026","region":"East","cat":"Electronics","product":"Tablet","sales":19560.31,"qty":7,"profit":1628.8,"person":"Rahul"},{"id":1036,"date":"2026-02-05","month":"2026-02","monthLabel":"Feb 2026","region":"West","cat":"Electronics","product":"Mobile","sales":3185.12,"qty":3,"profit":506.18,"person":"Arjun"},{"id":1037,"date":"2026-02-06","month":"2026-02","monthLabel":"Feb 2026","region":"South","cat":"Stationery","product":"Pen Set","sales":35863.18,"qty":9,"profit":3843.85,"person":"Meera"},{"id":1038,"date":"2026-02-07","month":"2026-02","monthLabel":"Feb 2026","region":"East","cat":"Electronics","product":"Mobile","sales":831.27,"qty":4,"profit":195.6,"person":"Arjun"},{"id":1039,"date":"2026-02-08","month":"2026-02","monthLabel":"Feb 2026","region":"North","cat":"Electronics","product":"Mobile","sales":58013.32,"qty":5,"profit":9254.21,"person":"Kiran"},{"id":1040,"date":"2026-02-09","month":"2026-02","monthLabel":"Feb 2026","region":"North","cat":"Stationery","product":"Files","sales":31225.03,"qty":9,"profit":3407.57,"person":"Priya"},{"id":1041,"date":"2026-02-10","month":"2026-02","monthLabel":"Feb 2026","region":"North","cat":"Electronics","product":"Tablet","sales":54907.21,"qty":4,"profit":7295.37,"person":"Priya"},{"id":1042,"date":"2026-02-11","month":"2026-02","monthLabel":"Feb 2026","region":"West","cat":"Electronics","product":"Mobile","sales":29190.0,"qty":3,"profit":5036.11,"person":"Arjun"},{"id":1043,"date":"2026-02-12","month":"2026-02","monthLabel":"Feb 2026","region":"North","cat":"Stationery","product":"Markers","sales":57811.83,"qty":3,"profit":7371.79,"person":"Rahul"},{"id":1044,"date":"2026-02-13","month":"2026-02","monthLabel":"Feb 2026","region":"West","cat":"Stationery","product":"Diary","sales":15174.37,"qty":7,"profit":1686.21,"person":"Priya"},{"id":1045,"date":"2026-02-14","month":"2026-02","monthLabel":"Feb 2026","region":"South","cat":"Stationery","product":"Pen Set","sales":37048.68,"qty":6,"profit":7834.72,"person":"Arjun"},{"id":1046,"date":"2026-02-15","month":"2026-02","monthLabel":"Feb 2026","region":"South","cat":"Stationery","product":"Markers","sales":33644.1,"qty":5,"profit":6671.26,"person":"Arjun"},{"id":1047,"date":"2026-02-16","month":"2026-02","monthLabel":"Feb 2026","region":"West","cat":"Electronics","product":"Laptop","sales":47509.7,"qty":2,"profit":4076.35,"person":"Rahul"},{"id":1048,"date":"2026-02-17","month":"2026-02","monthLabel":"Feb 2026","region":"East","cat":"Stationery","product":"Files","sales":40103.32,"qty":10,"profit":9109.35,"person":"Meera"},{"id":1049,"date":"2026-02-18","month":"2026-02","monthLabel":"Feb 2026","region":"South","cat":"Electronics","product":"Tablet","sales":2695.73,"qty":5,"profit":409.02,"person":"Sneha"},{"id":1050,"date":"2026-02-19","month":"2026-02","monthLabel":"Feb 2026","region":"South","cat":"Stationery","product":"Pen Set","sales":8673.71,"qty":7,"profit":1653.89,"person":"Kiran"},{"id":1051,"date":"2026-02-20","month":"2026-02","monthLabel":"Feb 2026","region":"East","cat":"Furniture","product":"Cupboard","sales":53323.84,"qty":9,"profit":12623.55,"person":"Rahul"},{"id":1052,"date":"2026-02-21","month":"2026-02","monthLabel":"Feb 2026","region":"South","cat":"Furniture","product":"Cupboard","sales":47049.11,"qty":9,"profit":4997.18,"person":"Sneha"},{"id":1053,"date":"2026-02-22","month":"2026-02","monthLabel":"Feb 2026","region":"West","cat":"Electronics","product":"Printer","sales":42994.15,"qty":10,"profit":3714.38,"person":"Priya"},{"id":1054,"date":"2026-02-23","month":"2026-02","monthLabel":"Feb 2026","region":"North","cat":"Furniture","product":"Sofa","sales":24651.95,"qty":8,"profit":5352.53,"person":"Arjun"},{"id":1055,"date":"2026-02-24","month":"2026-02","monthLabel":"Feb 2026","region":"South","cat":"Furniture","product":"Cupboard","sales":41713.67,"qty":8,"profit":4679.84,"person":"Rahul"},{"id":1056,"date":"2026-02-25","month":"2026-02","monthLabel":"Feb 2026","region":"North","cat":"Stationery","product":"Pen Set","sales":35608.99,"qty":9,"profit":7350.75,"person":"Kiran"},{"id":1057,"date":"2026-02-26","month":"2026-02","monthLabel":"Feb 2026","region":"South","cat":"Electronics","product":"Smart Watch","sales":33659.06,"qty":8,"profit":7207.66,"person":"Rahul"},{"id":1058,"date":"2026-02-27","month":"2026-02","monthLabel":"Feb 2026","region":"North","cat":"Electronics","product":"Smart Watch","sales":50021.01,"qty":10,"profit":8546.38,"person":"Rahul"},{"id":1059,"date":"2026-02-28","month":"2026-02","monthLabel":"Feb 2026","region":"South","cat":"Electronics","product":"Smart Watch","sales":2657.96,"qty":4,"profit":341.18,"person":"Priya"},{"id":1060,"date":"2026-03-01","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Furniture","product":"Desk","sales":2975.56,"qty":9,"profit":463.1,"person":"Arjun"},{"id":1061,"date":"2026-03-02","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Stationery","product":"Markers","sales":10511.36,"qty":5,"profit":849.8,"person":"Sneha"},{"id":1062,"date":"2026-03-03","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Furniture","product":"Cupboard","sales":44630.71,"qty":4,"profit":7815.36,"person":"Priya"},{"id":1063,"date":"2026-03-04","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Furniture","product":"Chair","sales":1858.82,"qty":2,"profit":238.8,"person":"Priya"},{"id":1064,"date":"2026-03-05","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Stationery","product":"Markers","sales":5737.34,"qty":7,"profit":969.26,"person":"Rahul"},{"id":1065,"date":"2026-03-06","month":"2026-03","monthLabel":"Mar 2026","region":"North","cat":"Stationery","product":"Files","sales":49708.12,"qty":6,"profit":11540.88,"person":"Meera"},{"id":1066,"date":"2026-03-07","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Furniture","product":"Chair","sales":1053.22,"qty":7,"profit":92.7,"person":"Sneha"},{"id":1067,"date":"2026-03-08","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Stationery","product":"Markers","sales":16497.21,"qty":3,"profit":1329.26,"person":"Kiran"},{"id":1068,"date":"2026-03-09","month":"2026-03","monthLabel":"Mar 2026","region":"West","cat":"Stationery","product":"Pen Set","sales":14196.52,"qty":10,"profit":2506.0,"person":"Rahul"},{"id":1069,"date":"2026-03-10","month":"2026-03","monthLabel":"Mar 2026","region":"West","cat":"Stationery","product":"Diary","sales":43168.47,"qty":4,"profit":6731.58,"person":"Priya"},{"id":1070,"date":"2026-03-11","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Stationery","product":"Pen Set","sales":19277.75,"qty":1,"profit":2353.29,"person":"Rahul"},{"id":1071,"date":"2026-03-12","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Electronics","product":"Laptop","sales":41745.48,"qty":10,"profit":6658.8,"person":"Meera"},{"id":1072,"date":"2026-03-13","month":"2026-03","monthLabel":"Mar 2026","region":"West","cat":"Furniture","product":"Table","sales":16913.12,"qty":7,"profit":2414.05,"person":"Sneha"},{"id":1073,"date":"2026-03-14","month":"2026-03","monthLabel":"Mar 2026","region":"North","cat":"Stationery","product":"Diary","sales":7114.46,"qty":6,"profit":631.95,"person":"Arjun"},{"id":1074,"date":"2026-03-15","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Electronics","product":"Laptop","sales":55938.92,"qty":3,"profit":8665.29,"person":"Kiran"},{"id":1075,"date":"2026-03-16","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Stationery","product":"Files","sales":4728.28,"qty":4,"profit":908.72,"person":"Meera"},{"id":1076,"date":"2026-03-17","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Electronics","product":"Headphones","sales":36578.81,"qty":2,"profit":8318.98,"person":"Kiran"},{"id":1077,"date":"2026-03-18","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Furniture","product":"Sofa","sales":6922.16,"qty":10,"profit":1575.15,"person":"Sneha"},{"id":1078,"date":"2026-03-19","month":"2026-03","monthLabel":"Mar 2026","region":"North","cat":"Furniture","product":"Cupboard","sales":29611.99,"qty":1,"profit":2662.92,"person":"Priya"},{"id":1079,"date":"2026-03-20","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Furniture","product":"Desk","sales":12422.13,"qty":7,"profit":2284.53,"person":"Priya"},{"id":1080,"date":"2026-03-21","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Electronics","product":"Printer","sales":6603.73,"qty":7,"profit":551.95,"person":"Sneha"},{"id":1081,"date":"2026-03-22","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Electronics","product":"Laptop","sales":21387.53,"qty":2,"profit":3339.21,"person":"Sneha"},{"id":1082,"date":"2026-03-23","month":"2026-03","monthLabel":"Mar 2026","region":"East","cat":"Stationery","product":"Markers","sales":19475.3,"qty":4,"profit":3860.57,"person":"Arjun"},{"id":1083,"date":"2026-03-24","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Furniture","product":"Table","sales":11734.44,"qty":9,"profit":2578.87,"person":"Rahul"},{"id":1084,"date":"2026-03-25","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Stationery","product":"Pen Set","sales":5823.53,"qty":9,"profit":850.41,"person":"Rahul"},{"id":1085,"date":"2026-03-26","month":"2026-03","monthLabel":"Mar 2026","region":"North","cat":"Stationery","product":"Diary","sales":20915.7,"qty":3,"profit":4089.37,"person":"Priya"},{"id":1086,"date":"2026-03-27","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Stationery","product":"Diary","sales":24481.69,"qty":8,"profit":3616.81,"person":"Arjun"},{"id":1087,"date":"2026-03-28","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Electronics","product":"Printer","sales":14821.11,"qty":9,"profit":1427.29,"person":"Rahul"},{"id":1088,"date":"2026-03-29","month":"2026-03","monthLabel":"Mar 2026","region":"West","cat":"Furniture","product":"Sofa","sales":44350.7,"qty":5,"profit":5584.22,"person":"Sneha"},{"id":1089,"date":"2026-03-30","month":"2026-03","monthLabel":"Mar 2026","region":"West","cat":"Furniture","product":"Sofa","sales":17327.89,"qty":4,"profit":2510.66,"person":"Meera"},{"id":1090,"date":"2026-03-31","month":"2026-03","monthLabel":"Mar 2026","region":"South","cat":"Furniture","product":"Table","sales":39555.8,"qty":3,"profit":4478.17,"person":"Rahul"},{"id":1091,"date":"2026-04-01","month":"2026-04","monthLabel":"Apr 2026","region":"East","cat":"Electronics","product":"Headphones","sales":32527.21,"qty":7,"profit":7995.69,"person":"Arjun"},{"id":1092,"date":"2026-04-02","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Electronics","product":"Tablet","sales":44377.33,"qty":2,"profit":5007.13,"person":"Kiran"},{"id":1093,"date":"2026-04-03","month":"2026-04","monthLabel":"Apr 2026","region":"West","cat":"Stationery","product":"Markers","sales":1482.27,"qty":1,"profit":310.61,"person":"Sneha"},{"id":1094,"date":"2026-04-04","month":"2026-04","monthLabel":"Apr 2026","region":"East","cat":"Furniture","product":"Sofa","sales":4392.21,"qty":3,"profit":609.91,"person":"Priya"},{"id":1095,"date":"2026-04-05","month":"2026-04","monthLabel":"Apr 2026","region":"East","cat":"Electronics","product":"Mobile","sales":2607.44,"qty":9,"profit":585.6,"person":"Sneha"},{"id":1096,"date":"2026-04-06","month":"2026-04","monthLabel":"Apr 2026","region":"West","cat":"Stationery","product":"Files","sales":26958.29,"qty":8,"profit":4196.76,"person":"Priya"},{"id":1097,"date":"2026-04-07","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Stationery","product":"Notebook","sales":7298.39,"qty":3,"profit":1355.79,"person":"Rahul"},{"id":1098,"date":"2026-04-08","month":"2026-04","monthLabel":"Apr 2026","region":"South","cat":"Electronics","product":"Smart Watch","sales":1978.51,"qty":3,"profit":277.89,"person":"Arjun"},{"id":1099,"date":"2026-04-09","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Stationery","product":"Pen Set","sales":48347.91,"qty":2,"profit":6542.51,"person":"Sneha"},{"id":1100,"date":"2026-04-10","month":"2026-04","monthLabel":"Apr 2026","region":"South","cat":"Stationery","product":"Diary","sales":51168.99,"qty":10,"profit":9252.31,"person":"Priya"},{"id":1101,"date":"2026-04-11","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Furniture","product":"Desk","sales":18960.58,"qty":2,"profit":1898.34,"person":"Kiran"},{"id":1102,"date":"2026-04-12","month":"2026-04","monthLabel":"Apr 2026","region":"West","cat":"Electronics","product":"Printer","sales":34592.46,"qty":7,"profit":8484.53,"person":"Kiran"},{"id":1103,"date":"2026-04-13","month":"2026-04","monthLabel":"Apr 2026","region":"South","cat":"Electronics","product":"Mobile","sales":15766.63,"qty":2,"profit":1619.78,"person":"Meera"},{"id":1104,"date":"2026-04-14","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Stationery","product":"Files","sales":10529.8,"qty":4,"profit":1017.46,"person":"Sneha"},{"id":1105,"date":"2026-04-15","month":"2026-04","monthLabel":"Apr 2026","region":"South","cat":"Electronics","product":"Printer","sales":1879.44,"qty":2,"profit":289.23,"person":"Sneha"},{"id":1106,"date":"2026-04-16","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Stationery","product":"Files","sales":41575.99,"qty":7,"profit":3338.03,"person":"Rahul"},{"id":1107,"date":"2026-04-17","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Stationery","product":"Markers","sales":25974.48,"qty":6,"profit":4437.65,"person":"Meera"},{"id":1108,"date":"2026-04-18","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Stationery","product":"Files","sales":14948.12,"qty":6,"profit":3090.13,"person":"Kiran"},{"id":1109,"date":"2026-04-19","month":"2026-04","monthLabel":"Apr 2026","region":"West","cat":"Stationery","product":"Notebook","sales":31765.54,"qty":5,"profit":6369.11,"person":"Priya"},{"id":1110,"date":"2026-04-20","month":"2026-04","monthLabel":"Apr 2026","region":"South","cat":"Electronics","product":"Tablet","sales":32613.23,"qty":1,"profit":4876.18,"person":"Rahul"},{"id":1111,"date":"2026-04-21","month":"2026-04","monthLabel":"Apr 2026","region":"South","cat":"Stationery","product":"Pen Set","sales":30292.22,"qty":7,"profit":3958.53,"person":"Sneha"},{"id":1112,"date":"2026-04-22","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Stationery","product":"Markers","sales":42820.57,"qty":9,"profit":10618.06,"person":"Sneha"},{"id":1113,"date":"2026-04-23","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Furniture","product":"Sofa","sales":37658.78,"qty":2,"profit":3311.17,"person":"Priya"},{"id":1114,"date":"2026-04-24","month":"2026-04","monthLabel":"Apr 2026","region":"South","cat":"Stationery","product":"Pen Set","sales":58263.66,"qty":3,"profit":5889.55,"person":"Priya"},{"id":1115,"date":"2026-04-25","month":"2026-04","monthLabel":"Apr 2026","region":"East","cat":"Electronics","product":"Smart Watch","sales":18601.2,"qty":3,"profit":2208.14,"person":"Sneha"},{"id":1116,"date":"2026-04-26","month":"2026-04","monthLabel":"Apr 2026","region":"South","cat":"Furniture","product":"Chair","sales":13881.27,"qty":2,"profit":1502.21,"person":"Arjun"},{"id":1117,"date":"2026-04-27","month":"2026-04","monthLabel":"Apr 2026","region":"East","cat":"Stationery","product":"Notebook","sales":6367.61,"qty":5,"profit":926.05,"person":"Sneha"},{"id":1118,"date":"2026-04-28","month":"2026-04","monthLabel":"Apr 2026","region":"West","cat":"Furniture","product":"Sofa","sales":3593.93,"qty":1,"profit":497.77,"person":"Rahul"},{"id":1119,"date":"2026-04-29","month":"2026-04","monthLabel":"Apr 2026","region":"West","cat":"Stationery","product":"Notebook","sales":58361.71,"qty":4,"profit":8298.98,"person":"Sneha"},{"id":1120,"date":"2026-04-30","month":"2026-04","monthLabel":"Apr 2026","region":"North","cat":"Stationery","product":"Notebook","sales":38688.69,"qty":6,"profit":5900.43,"person":"Rahul"},{"id":1121,"date":"2026-05-01","month":"2026-05","monthLabel":"May 2026","region":"North","cat":"Furniture","product":"Cupboard","sales":19883.19,"qty":1,"profit":3204.74,"person":"Sneha"},{"id":1122,"date":"2026-05-02","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Electronics","product":"Tablet","sales":17352.43,"qty":9,"profit":2671.36,"person":"Kiran"},{"id":1123,"date":"2026-05-03","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Stationery","product":"Diary","sales":8628.09,"qty":7,"profit":1347.04,"person":"Rahul"},{"id":1124,"date":"2026-05-04","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Furniture","product":"Desk","sales":37466.62,"qty":5,"profit":9181.08,"person":"Arjun"},{"id":1125,"date":"2026-05-05","month":"2026-05","monthLabel":"May 2026","region":"South","cat":"Stationery","product":"Notebook","sales":48798.51,"qty":8,"profit":8402.21,"person":"Rahul"},{"id":1126,"date":"2026-05-06","month":"2026-05","monthLabel":"May 2026","region":"South","cat":"Electronics","product":"Smart Watch","sales":31426.9,"qty":1,"profit":5716.64,"person":"Meera"},{"id":1127,"date":"2026-05-07","month":"2026-05","monthLabel":"May 2026","region":"East","cat":"Stationery","product":"Files","sales":11615.82,"qty":1,"profit":1045.87,"person":"Arjun"},{"id":1128,"date":"2026-05-08","month":"2026-05","monthLabel":"May 2026","region":"East","cat":"Stationery","product":"Files","sales":5921.83,"qty":2,"profit":1473.24,"person":"Arjun"},{"id":1129,"date":"2026-05-09","month":"2026-05","monthLabel":"May 2026","region":"North","cat":"Electronics","product":"Mobile","sales":3101.69,"qty":1,"profit":667.68,"person":"Meera"},{"id":1130,"date":"2026-05-10","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Stationery","product":"Files","sales":5760.2,"qty":7,"profit":1112.11,"person":"Kiran"},{"id":1131,"date":"2026-05-11","month":"2026-05","monthLabel":"May 2026","region":"North","cat":"Electronics","product":"Smart Watch","sales":33758.58,"qty":6,"profit":5868.41,"person":"Arjun"},{"id":1132,"date":"2026-05-12","month":"2026-05","monthLabel":"May 2026","region":"East","cat":"Furniture","product":"Table","sales":5724.88,"qty":3,"profit":1324.21,"person":"Priya"},{"id":1133,"date":"2026-05-13","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Stationery","product":"Notebook","sales":14049.49,"qty":5,"profit":1623.1,"person":"Kiran"},{"id":1134,"date":"2026-05-14","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Furniture","product":"Table","sales":8956.48,"qty":10,"profit":1388.92,"person":"Sneha"},{"id":1135,"date":"2026-05-15","month":"2026-05","monthLabel":"May 2026","region":"East","cat":"Stationery","product":"Pen Set","sales":51670.16,"qty":9,"profit":9004.58,"person":"Meera"},{"id":1136,"date":"2026-05-16","month":"2026-05","monthLabel":"May 2026","region":"South","cat":"Electronics","product":"Printer","sales":13786.54,"qty":9,"profit":1939.9,"person":"Sneha"},{"id":1137,"date":"2026-05-17","month":"2026-05","monthLabel":"May 2026","region":"North","cat":"Furniture","product":"Table","sales":57019.7,"qty":1,"profit":7164.08,"person":"Arjun"},{"id":1138,"date":"2026-05-18","month":"2026-05","monthLabel":"May 2026","region":"East","cat":"Electronics","product":"Laptop","sales":8057.32,"qty":2,"profit":1498.17,"person":"Sneha"},{"id":1139,"date":"2026-05-19","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Furniture","product":"Table","sales":34970.11,"qty":1,"profit":4202.08,"person":"Kiran"},{"id":1140,"date":"2026-05-20","month":"2026-05","monthLabel":"May 2026","region":"South","cat":"Stationery","product":"Notebook","sales":54810.7,"qty":1,"profit":9352.47,"person":"Priya"},{"id":1141,"date":"2026-05-21","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Stationery","product":"Notebook","sales":44488.89,"qty":7,"profit":9544.0,"person":"Meera"},{"id":1142,"date":"2026-05-22","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Electronics","product":"Smart Watch","sales":32632.05,"qty":9,"profit":7250.58,"person":"Sneha"},{"id":1143,"date":"2026-05-23","month":"2026-05","monthLabel":"May 2026","region":"North","cat":"Furniture","product":"Sofa","sales":1518.72,"qty":3,"profit":224.68,"person":"Rahul"},{"id":1144,"date":"2026-05-24","month":"2026-05","monthLabel":"May 2026","region":"South","cat":"Furniture","product":"Desk","sales":31664.55,"qty":6,"profit":5791.1,"person":"Sneha"},{"id":1145,"date":"2026-05-25","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Furniture","product":"Table","sales":16950.04,"qty":7,"profit":2572.14,"person":"Priya"},{"id":1146,"date":"2026-05-26","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Electronics","product":"Tablet","sales":9480.87,"qty":4,"profit":1350.5,"person":"Sneha"},{"id":1147,"date":"2026-05-27","month":"2026-05","monthLabel":"May 2026","region":"North","cat":"Furniture","product":"Desk","sales":31523.86,"qty":7,"profit":5150.38,"person":"Meera"},{"id":1148,"date":"2026-05-28","month":"2026-05","monthLabel":"May 2026","region":"West","cat":"Stationery","product":"Diary","sales":18756.35,"qty":1,"profit":2185.68,"person":"Priya"},{"id":1149,"date":"2026-05-29","month":"2026-05","monthLabel":"May 2026","region":"South","cat":"Electronics","product":"Laptop","sales":32941.15,"qty":1,"profit":4899.93,"person":"Meera"},{"id":1150,"date":"2026-05-30","month":"2026-05","monthLabel":"May 2026","region":"North","cat":"Stationery","product":"Notebook","sales":7712.33,"qty":3,"profit":1229.59,"person":"Priya"},{"id":1151,"date":"2026-05-31","month":"2026-05","monthLabel":"May 2026","region":"East","cat":"Furniture","product":"Chair","sales":28620.86,"qty":3,"profit":6298.04,"person":"Rahul"},{"id":1152,"date":"2026-06-01","month":"2026-06","monthLabel":"Jun 2026","region":"South","cat":"Furniture","product":"Desk","sales":31544.2,"qty":6,"profit":7809.9,"person":"Priya"},{"id":1153,"date":"2026-06-02","month":"2026-06","monthLabel":"Jun 2026","region":"North","cat":"Furniture","product":"Cupboard","sales":11156.96,"qty":6,"profit":2724.54,"person":"Arjun"},{"id":1154,"date":"2026-06-03","month":"2026-06","monthLabel":"Jun 2026","region":"South","cat":"Stationery","product":"Markers","sales":12623.67,"qty":10,"profit":1212.4,"person":"Arjun"},{"id":1155,"date":"2026-06-04","month":"2026-06","monthLabel":"Jun 2026","region":"North","cat":"Electronics","product":"Tablet","sales":16158.65,"qty":2,"profit":1846.41,"person":"Meera"},{"id":1156,"date":"2026-06-05","month":"2026-06","monthLabel":"Jun 2026","region":"North","cat":"Electronics","product":"Tablet","sales":46102.6,"qty":10,"profit":8941.85,"person":"Rahul"},{"id":1157,"date":"2026-06-06","month":"2026-06","monthLabel":"Jun 2026","region":"North","cat":"Furniture","product":"Cupboard","sales":42932.45,"qty":5,"profit":3732.07,"person":"Arjun"},{"id":1158,"date":"2026-06-07","month":"2026-06","monthLabel":"Jun 2026","region":"West","cat":"Electronics","product":"Laptop","sales":17338.23,"qty":5,"profit":3996.84,"person":"Sneha"},{"id":1159,"date":"2026-06-08","month":"2026-06","monthLabel":"Jun 2026","region":"North","cat":"Stationery","product":"Diary","sales":43617.36,"qty":2,"profit":3637.97,"person":"Kiran"},{"id":1160,"date":"2026-06-09","month":"2026-06","monthLabel":"Jun 2026","region":"West","cat":"Stationery","product":"Markers","sales":36066.88,"qty":5,"profit":7004.48,"person":"Priya"},{"id":1161,"date":"2026-06-10","month":"2026-06","monthLabel":"Jun 2026","region":"West","cat":"Furniture","product":"Sofa","sales":35223.1,"qty":6,"profit":4431.0,"person":"Arjun"},{"id":1162,"date":"2026-06-11","month":"2026-06","monthLabel":"Jun 2026","region":"South","cat":"Stationery","product":"Markers","sales":6533.38,"qty":10,"profit":1327.9,"person":"Sneha"},{"id":1163,"date":"2026-06-12","month":"2026-06","monthLabel":"Jun 2026","region":"North","cat":"Stationery","product":"Pen Set","sales":56378.52,"qty":5,"profit":8090.91,"person":"Rahul"},{"id":1164,"date":"2026-06-13","month":"2026-06","monthLabel":"Jun 2026","region":"South","cat":"Stationery","product":"Markers","sales":32378.73,"qty":9,"profit":7938.98,"person":"Arjun"},{"id":1165,"date":"2026-06-14","month":"2026-06","monthLabel":"Jun 2026","region":"East","cat":"Electronics","product":"Printer","sales":58086.91,"qty":4,"profit":11030.48,"person":"Rahul"},{"id":1166,"date":"2026-06-15","month":"2026-06","monthLabel":"Jun 2026","region":"West","cat":"Stationery","product":"Diary","sales":41434.13,"qty":10,"profit":4073.86,"person":"Sneha"},{"id":1167,"date":"2026-06-16","month":"2026-06","monthLabel":"Jun 2026","region":"South","cat":"Electronics","product":"Tablet","sales":21349.41,"qty":7,"profit":1749.75,"person":"Priya"},{"id":1168,"date":"2026-06-17","month":"2026-06","monthLabel":"Jun 2026","region":"East","cat":"Stationery","product":"Diary","sales":53925.95,"qty":5,"profit":5054.02,"person":"Rahul"},{"id":1169,"date":"2026-06-18","month":"2026-06","monthLabel":"Jun 2026","region":"East","cat":"Electronics","product":"Tablet","sales":1496.13,"qty":5,"profit":262.09,"person":"Meera"},{"id":1170,"date":"2026-06-19","month":"2026-06","monthLabel":"Jun 2026","region":"East","cat":"Electronics","product":"Printer","sales":49659.69,"qty":9,"profit":7911.64,"person":"Rahul"},{"id":1171,"date":"2026-06-20","month":"2026-06","monthLabel":"Jun 2026","region":"West","cat":"Furniture","product":"Cupboard","sales":5928.31,"qty":2,"profit":1228.9,"person":"Arjun"},{"id":1172,"date":"2026-06-21","month":"2026-06","monthLabel":"Jun 2026","region":"West","cat":"Furniture","product":"Sofa","sales":6702.28,"qty":7,"profit":961.43,"person":"Arjun"},{"id":1173,"date":"2026-06-22","month":"2026-06","monthLabel":"Jun 2026","region":"East","cat":"Furniture","product":"Table","sales":32622.66,"qty":10,"profit":5522.69,"person":"Arjun"},{"id":1174,"date":"2026-06-23","month":"2026-06","monthLabel":"Jun 2026","region":"South","cat":"Stationery","product":"Markers","sales":10365.8,"qty":10,"profit":1322.26,"person":"Priya"},{"id":1175,"date":"2026-06-24","month":"2026-06","monthLabel":"Jun 2026","region":"South","cat":"Stationery","product":"Diary","sales":34254.61,"qty":3,"profit":6563.59,"person":"Arjun"},{"id":1176,"date":"2026-06-25","month":"2026-06","monthLabel":"Jun 2026","region":"South","cat":"Furniture","product":"Cupboard","sales":6130.65,"qty":7,"profit":618.7,"person":"Rahul"},{"id":1177,"date":"2026-06-26","month":"2026-06","monthLabel":"Jun 2026","region":"West","cat":"Stationery","product":"Notebook","sales":10875.1,"qty":5,"profit":2514.57,"person":"Rahul"},{"id":1178,"date":"2026-06-27","month":"2026-06","monthLabel":"Jun 2026","region":"North","cat":"Electronics","product":"Laptop","sales":17225.99,"qty":9,"profit":3127.85,"person":"Sneha"},{"id":1179,"date":"2026-06-28","month":"2026-06","monthLabel":"Jun 2026","region":"North","cat":"Stationery","product":"Diary","sales":47971.16,"qty":3,"profit":9707.05,"person":"Priya"},{"id":1180,"date":"2026-06-29","month":"2026-06","monthLabel":"Jun 2026","region":"West","cat":"Electronics","product":"Smart Watch","sales":13187.34,"qty":2,"profit":2510.84,"person":"Rahul"},{"id":1181,"date":"2026-01-01","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Furniture","product":"Cupboard","sales":49129.73,"qty":7,"profit":12082.98,"person":"Rahul"},{"id":1182,"date":"2026-01-02","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Stationery","product":"Pen Set","sales":24385.12,"qty":4,"profit":4786.35,"person":"Sneha"},{"id":1183,"date":"2026-01-03","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Furniture","product":"Sofa","sales":22796.82,"qty":4,"profit":2004.88,"person":"Kiran"},{"id":1184,"date":"2026-01-04","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Electronics","product":"Tablet","sales":9016.07,"qty":7,"profit":839.87,"person":"Meera"},{"id":1185,"date":"2026-01-05","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Furniture","product":"Table","sales":34756.92,"qty":6,"profit":6103.42,"person":"Sneha"},{"id":1186,"date":"2026-01-06","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Furniture","product":"Cupboard","sales":9475.13,"qty":3,"profit":805.45,"person":"Arjun"},{"id":1187,"date":"2026-01-07","month":"2026-01","monthLabel":"Jan 2026","region":"South","cat":"Stationery","product":"Diary","sales":8718.09,"qty":9,"profit":1374.9,"person":"Meera"},{"id":1188,"date":"2026-01-08","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Electronics","product":"Printer","sales":32542.73,"qty":2,"profit":6951.97,"person":"Kiran"},{"id":1189,"date":"2026-01-09","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Furniture","product":"Desk","sales":54868.62,"qty":8,"profit":10847.63,"person":"Priya"},{"id":1190,"date":"2026-01-10","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Stationery","product":"Markers","sales":26218.63,"qty":4,"profit":5819.62,"person":"Rahul"},{"id":1191,"date":"2026-01-11","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Stationery","product":"Markers","sales":54368.2,"qty":3,"profit":6510.16,"person":"Kiran"},{"id":1192,"date":"2026-01-12","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Furniture","product":"Cupboard","sales":35251.3,"qty":7,"profit":6815.74,"person":"Arjun"},{"id":1193,"date":"2026-01-13","month":"2026-01","monthLabel":"Jan 2026","region":"West","cat":"Stationery","product":"Diary","sales":32064.67,"qty":10,"profit":4324.04,"person":"Kiran"},{"id":1194,"date":"2026-01-14","month":"2026-01","monthLabel":"Jan 2026","region":"South","cat":"Electronics","product":"Headphones","sales":24035.89,"qty":6,"profit":4309.0,"person":"Meera"},{"id":1195,"date":"2026-01-15","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Furniture","product":"Sofa","sales":47696.25,"qty":6,"profit":4177.28,"person":"Rahul"},{"id":1196,"date":"2026-01-16","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Electronics","product":"Smart Watch","sales":41130.13,"qty":3,"profit":4827.41,"person":"Arjun"},{"id":1197,"date":"2026-01-17","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Furniture","product":"Table","sales":15113.87,"qty":3,"profit":2960.93,"person":"Arjun"},{"id":1198,"date":"2026-01-18","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Electronics","product":"Tablet","sales":14122.65,"qty":10,"profit":1590.66,"person":"Meera"},{"id":1199,"date":"2026-01-19","month":"2026-01","monthLabel":"Jan 2026","region":"North","cat":"Furniture","product":"Cupboard","sales":26637.23,"qty":9,"profit":5989.62,"person":"Rahul"},{"id":1200,"date":"2026-01-20","month":"2026-01","monthLabel":"Jan 2026","region":"East","cat":"Stationery","product":"Files","sales":41870.59,"qty":6,"profit":7526.33,"person":"Sneha"}];
+
+// ---- STATE ----
+let filtered = [...DATA];
+let sortCol = 'date', sortDir = 1;
+let page = 1; const PAGE_SIZE = 15;
+let productView = 'sales';
+let charts = {};
+
+const PERSON_COLORS = {Arjun:'#4f8ef7',Kiran:'#34d399',Meera:'#ffbe3d',Priya:'#f472b6',Rahul:'#6c63ff',Sneha:'#fb923c'};
+const CAT_COLORS = {Electronics:'#6c63ff',Furniture:'#ffbe3d',Stationery:'#00d4aa'};
+const REGION_COLORS = {East:'#4f8ef7',North:'#f472b6',South:'#fb923c',West:'#34d399'};
+const MONTHS = ['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06'];
+const MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun'];
+
+function fmt(n) { if(n>=1e7) return '₹'+(n/1e7).toFixed(2)+'Cr'; if(n>=1e5) return '₹'+(n/1e5).toFixed(1)+'L'; if(n>=1e3) return '₹'+(n/1e3).toFixed(0)+'K'; return '₹'+n.toFixed(0); }
+function fmtFull(n) { return '₹'+Math.round(n).toLocaleString('en-IN'); }
+function initials(n) { return n.slice(0,2).toUpperCase(); }
+
+// ---- FILTER ----
+function getFilters() {
+  return { region: document.getElementById('fRegion').value, cat: document.getElementById('fCat').value, person: document.getElementById('fPerson').value, month: document.getElementById('fMonth').value };
+}
+function applyFilters() {
+  const f = getFilters();
+  filtered = DATA.filter(d => (!f.region||d.region===f.region) && (!f.cat||d.cat===f.cat) && (!f.person||d.person===f.person) && (!f.month||d.month===f.month));
+  page = 1;
+  document.getElementById('recordCount').textContent = filtered.length;
+  render();
+}
+function resetFilters() {
+  ['fRegion','fCat','fPerson','fMonth'].forEach(id => document.getElementById(id).value='');
+  applyFilters();
+}
+['fRegion','fCat','fPerson','fMonth'].forEach(id => document.getElementById(id).addEventListener('change', applyFilters));
+
+// ---- AGGREGATION ----
+function aggBy(data, key) {
+  const m = {};
+  data.forEach(d => { const k=d[key]; if(!m[k]) m[k]={sales:0,profit:0,qty:0,count:0}; m[k].sales+=d.sales; m[k].profit+=d.profit; m[k].qty+=d.qty; m[k].count++; });
+  return m;
+}
+
+// ---- KPIs ----
+function renderKPIs() {
+  const total = filtered.reduce((a,d)=>({sales:a.sales+d.sales,profit:a.profit+d.profit}),{sales:0,profit:0});
+  document.getElementById('kSales').textContent = fmt(total.sales);
+  document.getElementById('kProfit').textContent = fmt(total.profit);
+  document.getElementById('kOrders').textContent = filtered.length;
+  document.getElementById('kAvg').textContent = fmt(total.sales/(filtered.length||1));
+  document.getElementById('kMargin').textContent = total.sales ? (total.profit/total.sales*100).toFixed(1)+'%' : '0%';
+  const byCat = aggBy(filtered,'cat');
+  const topCat = Object.entries(byCat).sort((a,b)=>b[1].sales-a[1].sales)[0];
+  if(topCat) { document.getElementById('kTopCat').textContent=topCat[0]; document.getElementById('kCatShare').textContent=(topCat[1].sales/total.sales*100).toFixed(0)+'%'; }
+  const byPerson = aggBy(filtered,'person');
+  const topP = Object.entries(byPerson).sort((a,b)=>b[1].sales-a[1].sales)[0];
+  if(topP) { document.getElementById('kTopPerson').textContent=topP[0]; document.getElementById('kPersonSales').textContent=fmt(topP[1].sales); }
+}
+
+// ---- CHART HELPERS ----
+function destroyChart(id) { if(charts[id]) { charts[id].destroy(); delete charts[id]; } }
+const gc = () => ({ color:'#8b92a8', grid:'rgba(255,255,255,0.05)' });
+
+// ---- MONTHLY CHART ----
+function renderMonthly() {
+  const agg = {};
+  MONTHS.forEach(m => agg[m]={sales:0,profit:0});
+  filtered.forEach(d => { if(agg[d.month]) { agg[d.month].sales+=d.sales; agg[d.month].profit+=d.profit; }});
+  const sales = MONTHS.map(m=>Math.round(agg[m].sales));
+  const profit = MONTHS.map(m=>Math.round(agg[m].profit));
+  destroyChart('monthly');
+  charts.monthly = new Chart(document.getElementById('cMonthly'),{
+    type:'bar',
+    data:{labels:MONTH_LABELS,datasets:[
+      {label:'Sales',data:sales,backgroundColor:'rgba(108,99,255,0.8)',borderRadius:5,borderSkipped:false},
+      {label:'Profit',data:profit,backgroundColor:'rgba(0,212,170,0.8)',borderRadius:5,borderSkipped:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+fmt(ctx.raw)}}},
+      scales:{x:{grid:{color:gc().grid},ticks:{color:gc().color}},y:{grid:{color:gc().grid},ticks:{color:gc().color,callback:v=>fmt(v)}}}}
+  });
+}
+
+// ---- REGION CHART ----
+function renderRegion() {
+  const byR = aggBy(filtered,'region');
+  const regions = ['East','North','South','West'];
+  const vals = regions.map(r=>Math.round(byR[r]?.sales||0));
+  destroyChart('region');
+  charts.region = new Chart(document.getElementById('cRegion'),{
+    type:'bar',
+    data:{labels:regions,datasets:[{data:vals,backgroundColor:regions.map(r=>REGION_COLORS[r]),borderRadius:6,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+fmt(ctx.raw)}}},
+      scales:{x:{grid:{color:gc().grid},ticks:{color:gc().color,callback:v=>fmt(v)}},y:{grid:{display:false},ticks:{color:gc().color,font:{size:13,weight:'600'}}}}}
+  });
+}
+
+// ---- CATEGORY DONUT ----
+function renderCategory() {
+  const byCat = aggBy(filtered,'cat');
+  const cats = ['Electronics','Furniture','Stationery'];
+  const vals = cats.map(c=>Math.round(byCat[c]?.sales||0));
+  const total = vals.reduce((a,b)=>a+b,0);
+  destroyChart('cat');
+  charts.cat = new Chart(document.getElementById('cCat'),{
+    type:'doughnut',
+    data:{labels:cats,datasets:[{data:vals,backgroundColor:cats.map(c=>CAT_COLORS[c]),borderWidth:0,hoverBorderWidth:2,hoverBorderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${fmt(ctx.raw)} (${total?(ctx.raw/total*100).toFixed(1):0}%)`}}}}
+  });
+  // Category progress bars
+  const sorted = cats.map((c,i)=>({name:c,val:vals[i],color:CAT_COLORS[c]})).sort((a,b)=>b.val-a.val);
+  document.getElementById('catProgress').innerHTML = sorted.map(c=>`
+    <div class="prog-row">
+      <div class="prog-meta"><span class="prog-name">${c.name}</span><span class="prog-val">${fmt(c.val)} &nbsp;·&nbsp; ${total?(c.val/total*100).toFixed(0):0}%</span></div>
+      <div class="prog-bar-bg"><div class="prog-bar" style="width:${total?c.val/total*100:0}%;background:${c.color}"></div></div>
+    </div>`).join('');
+}
+
+// ---- SALESPERSON ----
+function renderPersonList() {
+  const byP = aggBy(filtered,'person');
+  const rankColors = ['#ffbe3d','#8b92a8','#fb923c','#4f8ef7','#34d399','#f472b6'];
+  const sorted = Object.entries(byP).sort((a,b)=>b[1].sales-a[1].sales);
+  document.getElementById('personList').innerHTML = sorted.map(([name,v],i)=>`
+    <div class="scorecard-row">
+      <div class="rank-badge" style="background:${rankColors[i]}22;color:${rankColors[i]};border:1px solid ${rankColors[i]}44">${i+1}</div>
+      <div class="scorecard-avatar" style="background:${PERSON_COLORS[name]}22;color:${PERSON_COLORS[name]}">${initials(name)}</div>
+      <div><div class="scorecard-name">${name}</div><div class="scorecard-sub">${v.count} orders · margin ${v.sales?(v.profit/v.sales*100).toFixed(1):0}%</div></div>
+      <div class="scorecard-sales">
+        <div class="scorecard-sales-val" style="color:${PERSON_COLORS[name]}">${fmt(v.sales)}</div>
+        <div class="scorecard-sales-orders">Profit ${fmt(v.profit)}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ---- PRODUCTS CHART ----
+function setProductView(view, btn) {
+  productView = view;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  renderProducts();
+}
+function renderProducts() {
+  const byProd = aggBy(filtered,'product');
+  const sorted = Object.entries(byProd).sort((a,b)=>b[1][productView]-a[1][productView]).slice(0,10);
+  const labels = sorted.map(x=>x[0]);
+  const vals = sorted.map(x=>Math.round(x[1][productView]));
+  const colors = ['#6c63ff','#00d4aa','#4f8ef7','#ffbe3d','#f472b6','#fb923c','#34d399','#ff6b6b','#8b92a8','#a78bfa'];
+  destroyChart('products');
+  charts.products = new Chart(document.getElementById('cProducts'),{
+    type:'bar',
+    data:{labels,datasets:[{data:vals,backgroundColor:colors,borderRadius:5,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>productView==='qty'?` ${ctx.raw} units`:` ${fmt(ctx.raw)}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:gc().color,font:{size:11}}},y:{grid:{color:gc().grid},ticks:{color:gc().color,callback:v=>productView==='qty'?v:fmt(v)}}}}
+  });
+}
+
+// ---- HEATMAP ----
+function renderHeatmap() {
+  const cats = ['Electronics','Furniture','Stationery'];
+  const regions = ['East','North','South','West'];
+  // compute margins
+  const grid = {};
+  filtered.forEach(d=>{
+    const k=`${d.region}|${d.cat}`;
+    if(!grid[k]) grid[k]={sales:0,profit:0};
+    grid[k].sales+=d.sales; grid[k].profit+=d.profit;
+  });
+  const margins = {};
+  Object.entries(grid).forEach(([k,v])=>{ margins[k]=v.sales?v.profit/v.sales*100:0; });
+  const allM = Object.values(margins);
+  const maxM = Math.max(...allM, 1);
+  const getColor = (m) => {
+    const pct = m/maxM;
+    if(pct>0.7) return {bg:'rgba(0,212,170,0.25)',text:'#00d4aa'};
+    if(pct>0.4) return {bg:'rgba(108,99,255,0.2)',text:'#a78bfa'};
+    if(pct>0.15) return {bg:'rgba(255,190,61,0.18)',text:'#ffbe3d'};
+    return {bg:'rgba(255,107,107,0.15)',text:'#ff6b6b'};
+  };
+  let html = `<table style="width:100%;border-collapse:separate;border-spacing:4px;font-size:11px">
+    <thead><tr><th style="color:#8b92a8;font-weight:600;text-align:left;padding:4px 6px;font-size:10px">Region</th>`;
+  cats.forEach(c=>{ html+=`<th style="color:${CAT_COLORS[c]};font-weight:600;text-align:center;padding:4px 6px;font-size:10px">${c}</th>`; });
+  html+='</tr></thead><tbody>';
+  regions.forEach(r=>{
+    html+=`<tr><td style="color:#f0f2f8;font-weight:600;padding:4px 8px">${r}</td>`;
+    cats.forEach(c=>{
+      const m = margins[`${r}|${c}`]||0;
+      const col = getColor(m);
+      html+=`<td style="background:${col.bg};color:${col.text};text-align:center;padding:8px 6px;border-radius:6px;font-weight:600">${m.toFixed(1)}%</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  html+=`<div style="display:flex;gap:12px;margin-top:12px;font-size:10px;color:#8b92a8">
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:rgba(0,212,170,0.25);display:inline-block"></span>&gt;70% max</span>
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:rgba(108,99,255,0.2);display:inline-block"></span>40–70%</span>
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:rgba(255,190,61,0.18);display:inline-block"></span>15–40%</span>
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:rgba(255,107,107,0.15);display:inline-block"></span>&lt;15%</span>
+  </div>`;
+  document.getElementById('heatmapWrap').innerHTML = html;
+}
+
+// ---- TABLE ----
+function sortTable(col) {
+  if(sortCol===col) sortDir*=-1; else { sortCol=col; sortDir=1; }
+  document.querySelectorAll('th').forEach(th=>th.classList.remove('sorted'));
+  event.target.classList.add('sorted');
+  event.target.textContent = event.target.textContent.replace(/[▲▼]/g,'') + (sortDir===1?' ▲':' ▼');
+  renderTable();
+}
+function renderTable() {
+  const sorted = [...filtered].sort((a,b)=>{
+    let av=a[sortCol]||0,bv=b[sortCol]||0;
+    if(sortCol==='margin'){av=a.sales?a.profit/a.sales:0;bv=b.sales?b.profit/b.sales:0;}
+    if(typeof av==='string') return av.localeCompare(bv)*sortDir;
+    return (av-bv)*sortDir;
+  });
+  const start=(page-1)*PAGE_SIZE, end=start+PAGE_SIZE;
+  const rows = sorted.slice(start,end);
+  const badgeClass = {Electronics:'badge-elec',Furniture:'badge-furn',Stationery:'badge-stat'};
+  document.getElementById('tableBody').innerHTML = rows.map(d=>`
+    <tr>
+      <td style="color:#8b92a8">#${d.id}</td>
+      <td style="color:#8b92a8">${d.date}</td>
+      <td class="region"><span style="color:${REGION_COLORS[d.region]}">${d.region}</span></td>
+      <td><span class="badge ${badgeClass[d.cat]}">${d.cat}</span></td>
+      <td>${d.product}</td>
+      <td><span style="color:${PERSON_COLORS[d.person]};font-weight:600">${d.person}</span></td>
+      <td style="text-align:right">${d.qty}</td>
+      <td style="text-align:right;font-weight:600">${fmtFull(d.sales)}</td>
+      <td class="profit" style="text-align:right">${fmtFull(d.profit)}</td>
+      <td style="text-align:right;color:${d.sales&&d.profit/d.sales>0.2?'#00d4aa':'#ffbe3d'}">${d.sales?(d.profit/d.sales*100).toFixed(1):0}%</td>
+    </tr>`).join('');
+  renderPagination(sorted.length);
+}
+function renderPagination(total) {
+  const pages = Math.ceil(total/PAGE_SIZE);
+  let html='<span>Page '+page+' of '+pages+'</span>';
+  if(page>1) html+=`<button onclick="goPage(${page-1})">← Prev</button>`;
+  const start=Math.max(1,page-2), end=Math.min(pages,page+2);
+  for(let i=start;i<=end;i++) html+=`<button class="${i===page?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  if(page<pages) html+=`<button onclick="goPage(${page+1})">Next →</button>`;
+  document.getElementById('pagination').innerHTML=html;
+}
+function goPage(p) { page=p; renderTable(); }
+
+// ---- MASTER RENDER ----
+function render() {
+  renderKPIs();
+  renderMonthly();
+  renderRegion();
+  renderCategory();
+  renderPersonList();
+  renderProducts();
+  renderHeatmap();
+  renderTable();
+}
+
+render();
+</script>
+</body>
+</html>
